@@ -64,6 +64,7 @@ public class MakerApp extends Application {
     private String progressText = "";
     private long startedAt;
     private MediaGenerator.Media lastResult;
+    private MediaType lastResultType;
 
     @Override
     public void start(Stage stage) {
@@ -115,7 +116,7 @@ public class MakerApp extends Application {
 
         statusLabel.setWrapText(true);
         resultLink.setOnAction(click -> getHostServices().showDocument(lastResult.url()));
-        openButton.setOnAction(click -> open(lastResult.file().toString()));
+        openButton.setOnAction(click -> openResult());
         showButton.setOnAction(click -> open("-R", lastResult.file().toString()));
         HBox resultRow = new HBox(8, openButton, showButton);
         showResult(false);
@@ -204,7 +205,7 @@ public class MakerApp extends Application {
                             progressText = line;
                             showProgress();
                         }));
-                Platform.runLater(() -> finished(media, keyWarning));
+                Platform.runLater(() -> finished(media, making, keyWarning));
             } catch (RuntimeException e) {
                 String reason = e instanceof FalException ? e.getMessage() : "Something went wrong: " + e;
                 Platform.runLater(() -> {
@@ -235,14 +236,24 @@ public class MakerApp extends Application {
         }
     }
 
-    private void finished(MediaGenerator.Media media, String keyWarning) {
+    private void finished(MediaGenerator.Media media, MediaType made, String keyWarning) {
         stopWaiting();
         lastResult = media;
+        lastResultType = made;
         statusLabel.setStyle("");
         statusLabel.setText("Done in " + elapsed() + ". Saved to " + media.file() + keyWarning);
         resultLink.setText(media.url());
         showResult(true);
-        open(media.file().toString());
+        openResult();
+    }
+
+    private void openResult() {
+        String file = lastResult.file().toString();
+        if (lastResultType == MediaType.SPEECH) {
+            open("-a", "QuickTime Player", file);
+        } else {
+            open(file);
+        }
     }
 
     private void stopWaiting() {
