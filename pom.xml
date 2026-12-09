@@ -44,7 +44,7 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <configuration>
-                    <mainClass>fun.falvideo.ui.VideoApp</mainClass>
+                    <mainClass>fun.falvideo.ui.MakerApp</mainClass>
                 </configuration>
             </plugin>
         </plugins>

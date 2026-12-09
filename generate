@@ -1,4 +1,4 @@
 #!/bin/zsh
 cd "$(dirname "$0")" || exit 1
 mvn -q compile dependency:build-classpath -Dmdep.outputFile=target/classpath.txt || exit 1
-exec java -cp "target/classes:$(cat target/classpath.txt)" fun.falvideo.GenerateVideo "$@"
+exec java -cp "target/classes:$(cat target/classpath.txt)" fun.falvideo.GenerateCli "$@"

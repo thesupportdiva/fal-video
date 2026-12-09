@@ -1,25 +1,30 @@
 package fun.falvideo.ui;
 
 import fun.falvideo.FalException;
+import fun.falvideo.InputSettings;
 import fun.falvideo.KeychainStore;
-import fun.falvideo.VideoGenerator;
-import fun.falvideo.VideoSettings;
+import fun.falvideo.MediaGenerator;
+import fun.falvideo.MediaType;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Control;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -32,39 +37,38 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-public class VideoApp extends Application {
-
-    private static final Path VIDEO_FOLDER = Path.of(System.getProperty("user.home"), "Movies", "fal-video");
+public class MakerApp extends Application {
 
     private final KeychainStore keychain = new KeychainStore("fal-video");
 
     private final PasswordField keyField = new PasswordField();
     private final CheckBox rememberKey = new CheckBox("Remember in my Keychain");
     private final Button forgetKey = new Button("Forget");
+    private final ToggleGroup typeButtons = new ToggleGroup();
+    private final Label promptHeading = heading("");
     private final TextArea promptField = new TextArea();
-    private final TextField modelField = new TextField(VideoSettings.DEFAULT_MODEL);
-    private final TextField durationField = new TextField("5");
-    private final ComboBox<String> resolutionField = choice("768P", "480P", "768P", "1080P");
-    private final ComboBox<String> aspectField = choice("16:9", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16");
-    private final ComboBox<String> expansionField = choice("balanced", "disabled", "balanced", "quality");
-    private final TextField seedField = new TextField();
+    private final TextField modelField = new TextField();
+    private final GridPane settingsGrid = new GridPane();
+    private final Map<String, Control> settingFields = new LinkedHashMap<>();
     private final TextArea extraField = new TextArea();
-    private final Button generateButton = new Button("Generate video");
+    private final Button generateButton = new Button();
     private final ProgressIndicator spinner = new ProgressIndicator();
     private final Label statusLabel = new Label("Ready.");
-    private final Hyperlink videoLink = new Hyperlink();
-    private final Button playButton = new Button("Play video");
+    private final Hyperlink resultLink = new Hyperlink();
+    private final Button openButton = new Button("Open it");
     private final Button showButton = new Button("Show in Finder");
 
     private final Timeline clock = new Timeline(new KeyFrame(Duration.seconds(1), tick -> showProgress()));
+    private MediaType type = MediaType.VIDEO;
     private String progressText = "";
     private long startedAt;
-    private VideoGenerator.Video lastVideo;
+    private MediaGenerator.Media lastResult;
 
     @Override
     public void start(Stage stage) {
-        stage.setTitle("fal video maker");
-        stage.setScene(new Scene(layout(), 640, 760));
+        stage.setTitle("fal media maker");
+        stage.setScene(new Scene(layout(), 640, 800));
+        showType(MediaType.VIDEO);
         stage.show();
         loadSavedKey();
         promptField.requestFocus();
@@ -77,24 +81,29 @@ public class VideoApp extends Application {
         HBox keyRow = new HBox(8, keyField, forgetKey);
         keyRow.setAlignment(Pos.CENTER_LEFT);
 
-        promptField.setPromptText("Describe the video, for example: a red fox running through snow");
+        HBox typeRow = new HBox(6);
+        for (MediaType choice : MediaType.values()) {
+            ToggleButton button = new ToggleButton(choice.label());
+            button.setUserData(choice);
+            button.setToggleGroup(typeButtons);
+            button.setSelected(choice == type);
+            button.setMinWidth(90);
+            typeRow.getChildren().add(button);
+        }
+        typeButtons.selectedToggleProperty().addListener((property, previous, selected) -> {
+            if (selected == null) {
+                previous.setSelected(true);
+            } else if (selected.getUserData() != type) {
+                showType((MediaType) selected.getUserData());
+            }
+        });
+
         promptField.setWrapText(true);
         promptField.setPrefRowCount(4);
-
-        seedField.setPromptText("empty = random");
         extraField.setPromptText("One per line, for example:\nenable_safety_checker=true");
         extraField.setPrefRowCount(3);
-
-        GridPane settings = new GridPane();
-        settings.setHgap(10);
-        settings.setVgap(8);
-        addSetting(settings, 0, "Model", modelField);
-        addSetting(settings, 1, "Length in seconds", durationField);
-        addSetting(settings, 2, "Resolution", resolutionField);
-        addSetting(settings, 3, "Shape (aspect ratio)", aspectField);
-        addSetting(settings, 4, "Prompt rewriting", expansionField);
-        addSetting(settings, 5, "Seed", seedField);
-        addSetting(settings, 6, "Other settings", extraField);
+        settingsGrid.setHgap(10);
+        settingsGrid.setVgap(8);
 
         generateButton.setDefaultButton(true);
         generateButton.setOnAction(click -> generate());
@@ -104,21 +113,44 @@ public class VideoApp extends Application {
         actionRow.setAlignment(Pos.CENTER_LEFT);
 
         statusLabel.setWrapText(true);
-        videoLink.setOnAction(click -> getHostServices().showDocument(lastVideo.url()));
-        playButton.setOnAction(click -> open(lastVideo.file().toString()));
-        showButton.setOnAction(click -> open("-R", lastVideo.file().toString()));
-        HBox resultRow = new HBox(8, playButton, showButton);
+        resultLink.setOnAction(click -> getHostServices().showDocument(lastResult.url()));
+        openButton.setOnAction(click -> open(lastResult.file().toString()));
+        showButton.setOnAction(click -> open("-R", lastResult.file().toString()));
+        HBox resultRow = new HBox(8, openButton, showButton);
         showResult(false);
 
         VBox root = new VBox(8,
                 heading("fal API key"), keyRow, rememberKey,
-                heading("What should the video show?"), promptField,
-                heading("Video settings"),
-                hint("Leave a box empty to leave that setting out. A different model may use different settings."),
-                settings,
-                actionRow, statusLabel, videoLink, resultRow);
+                heading("What do you want to make?"), typeRow,
+                promptHeading, promptField,
+                heading("Settings"),
+                hint("Leave a box empty to leave that setting out. A different model may use different settings. "
+                        + "Video is billed per second, so a longer or sharper video costs more."),
+                settingsGrid,
+                actionRow, statusLabel, resultLink, resultRow);
         root.setPadding(new Insets(18));
         return root;
+    }
+
+    private void showType(MediaType chosen) {
+        type = chosen;
+        promptHeading.setText(type.question());
+        promptField.setPromptText(type.promptHint());
+        modelField.setText(type.defaultModel());
+        generateButton.setText("Generate " + type.label().toLowerCase());
+
+        settingsGrid.getChildren().clear();
+        settingFields.clear();
+        int row = 0;
+        addRow(row++, "Model", modelField);
+        for (MediaType.Setting setting : type.settings()) {
+            Control field = setting.options().isEmpty()
+                    ? new TextField(setting.defaultValue())
+                    : choice(setting);
+            settingFields.put(setting.name(), field);
+            addRow(row++, setting.label(), field);
+        }
+        addRow(row, "Other settings", extraField);
     }
 
     private void generate() {
@@ -130,7 +162,7 @@ public class VideoApp extends Application {
             return;
         }
         if (prompt.isEmpty()) {
-            fail("Describe the video you want first.");
+            fail(type == MediaType.SPEECH ? "Type the words to speak first." : "Describe what you want first.");
             return;
         }
         if (model.isEmpty()) {
@@ -139,12 +171,14 @@ public class VideoApp extends Application {
         }
         Map<String, Object> input;
         try {
-            input = VideoSettings.fromForm(prompt, formSettings(), extraField.getText());
+            input = InputSettings.fromForm(prompt, formSettings(), extraField.getText());
         } catch (FalException e) {
             fail(e.getMessage());
             return;
         }
         String keyWarning = rememberOrForget(key);
+        MediaType making = type;
+        Path folder = Path.of(System.getProperty("user.home"), making.homeFolder(), "fal-video");
 
         showResult(false);
         generateButton.setDisable(true);
@@ -158,12 +192,12 @@ public class VideoApp extends Application {
 
         Thread worker = new Thread(() -> {
             try {
-                VideoGenerator.Video video = new VideoGenerator(key, VIDEO_FOLDER)
-                        .generate(model, input, line -> Platform.runLater(() -> {
+                MediaGenerator.Media media = new MediaGenerator(key, folder)
+                        .generate(making, model, input, line -> Platform.runLater(() -> {
                             progressText = line;
                             showProgress();
                         }));
-                Platform.runLater(() -> finished(video, keyWarning));
+                Platform.runLater(() -> finished(media, keyWarning));
             } catch (RuntimeException e) {
                 String reason = e instanceof FalException ? e.getMessage() : "Something went wrong: " + e;
                 Platform.runLater(() -> {
@@ -171,19 +205,22 @@ public class VideoApp extends Application {
                     fail(reason);
                 });
             }
-        }, "fal-video-generation");
+        }, "fal-generation");
         worker.setDaemon(true);
         worker.start();
     }
 
     private Map<String, String> formSettings() {
         Map<String, String> settings = new LinkedHashMap<>();
-        settings.put("duration", durationField.getText());
-        settings.put("resolution", resolutionField.getEditor().getText());
-        settings.put("aspect_ratio", aspectField.getEditor().getText());
-        settings.put("prompt_expansion_mode", expansionField.getEditor().getText());
-        settings.put("seed", seedField.getText());
+        settingFields.forEach((name, field) -> settings.put(name, textOf(field)));
         return settings;
+    }
+
+    private static String textOf(Control field) {
+        if (field instanceof ComboBox<?> box) {
+            return box.getEditor().getText();
+        }
+        return ((TextField) field).getText();
     }
 
     private String rememberOrForget(String key) {
@@ -198,14 +235,14 @@ public class VideoApp extends Application {
         }
     }
 
-    private void finished(VideoGenerator.Video video, String keyWarning) {
+    private void finished(MediaGenerator.Media media, String keyWarning) {
         stopWaiting();
-        lastVideo = video;
+        lastResult = media;
         statusLabel.setStyle("");
-        statusLabel.setText("Done in " + elapsed() + ". Saved to " + video.file() + keyWarning);
-        videoLink.setText(video.url());
+        statusLabel.setText("Done in " + elapsed() + ". Saved to " + media.file() + keyWarning);
+        resultLink.setText(media.url());
         showResult(true);
-        open(video.file().toString());
+        open(media.file().toString());
     }
 
     private void stopWaiting() {
@@ -229,7 +266,7 @@ public class VideoApp extends Application {
     }
 
     private void showResult(boolean visible) {
-        for (var control : new javafx.scene.Node[] {videoLink, playButton, showButton}) {
+        for (Node control : new Node[] {resultLink, openButton, showButton}) {
             control.setVisible(visible);
             control.setManaged(visible);
         }
@@ -266,24 +303,24 @@ public class VideoApp extends Application {
         try {
             new ProcessBuilder(command).start();
         } catch (IOException e) {
-            fail("Could not open the video: " + e.getMessage());
+            fail("Could not open the file: " + e.getMessage());
         }
     }
 
-    private static void addSetting(GridPane grid, int row, String name, javafx.scene.control.Control field) {
+    private void addRow(int row, String name, Control field) {
         Label label = new Label(name);
-        label.setMinWidth(150);
+        label.setMinWidth(160);
         field.setMaxWidth(Double.MAX_VALUE);
         GridPane.setHgrow(field, Priority.ALWAYS);
-        grid.add(label, 0, row);
-        grid.add(field, 1, row);
+        settingsGrid.add(label, 0, row);
+        settingsGrid.add(field, 1, row);
     }
 
-    private static ComboBox<String> choice(String selected, String... options) {
+    private static ComboBox<String> choice(MediaType.Setting setting) {
         ComboBox<String> box = new ComboBox<>();
-        box.getItems().addAll(options);
+        box.getItems().addAll(setting.options());
         box.setEditable(true);
-        box.setValue(selected);
+        box.setValue(setting.defaultValue());
         return box;
     }
 

@@ -3,22 +3,9 @@ package fun.falvideo;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-public final class VideoSettings {
+public final class InputSettings {
 
-    public static final String DEFAULT_MODEL = "minimax/h3-max-turbo/text-to-video";
-
-    private VideoSettings() {}
-
-    public static Map<String, Object> defaultsFor(String model) {
-        Map<String, Object> defaults = new LinkedHashMap<>();
-        if (DEFAULT_MODEL.equals(model)) {
-            defaults.put("prompt_expansion_mode", "balanced");
-            defaults.put("duration", 5);
-            defaults.put("resolution", "768P");
-            defaults.put("aspect_ratio", "16:9");
-        }
-        return defaults;
-    }
+    private InputSettings() {}
 
     public static Map<String, Object> fromForm(String prompt, Map<String, String> namedFields, String extraLines) {
         Map<String, Object> input = new LinkedHashMap<>();

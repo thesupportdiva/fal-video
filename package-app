@@ -1,7 +1,7 @@
 #!/bin/zsh
 cd "$(dirname "$0")" || exit 1
-NAME="fal video maker"
-rm -rf target/app "dist/$NAME.app"
+NAME="fal media maker"
+mvn -q clean; rm -rf target/app "dist/$NAME.app"
 mvn -q package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/app || exit 1
 cp target/fal-video-1.0.jar target/app/ || exit 1
 jpackage --type app-image --name "$NAME" --app-version 1.0 \

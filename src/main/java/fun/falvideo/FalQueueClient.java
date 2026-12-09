@@ -69,16 +69,22 @@ public class FalQueueClient {
         }
     }
 
-    public static String videoUrl(JsonNode result) {
-        JsonNode url = result.path("video").path("url");
-        if (url.isTextual() && !url.asText().isBlank()) {
-            return url.asText();
+    public static String mediaUrl(JsonNode result) {
+        JsonNode[] places = {
+                result.path("video").path("url"),
+                result.path("videos").path(0).path("url"),
+                result.path("images").path(0).path("url"),
+                result.path("image").path("url"),
+                result.path("audio").path("url"),
+                result.path("audio_url").path("url"),
+                result.path("audio_url"),
+        };
+        for (JsonNode place : places) {
+            if (place.isTextual() && !place.asText().isBlank()) {
+                return place.asText();
+            }
         }
-        JsonNode firstOfMany = result.path("videos").path(0).path("url");
-        if (firstOfMany.isTextual() && !firstOfMany.asText().isBlank()) {
-            return firstOfMany.asText();
-        }
-        throw new FalException("The result has no video URL. Full result: " + result);
+        throw new FalException("The result has no video, image or audio link. Full result: " + result);
     }
 
     public void download(String url, Path target) {
@@ -89,13 +95,13 @@ public class FalQueueClient {
                     HttpResponse.BodyHandlers.ofFile(target));
             if (response.statusCode() / 100 != 2) {
                 Files.deleteIfExists(target);
-                throw new FalException("Downloading the video failed with HTTP " + response.statusCode());
+                throw new FalException("Downloading the result failed with HTTP " + response.statusCode());
             }
         } catch (IOException e) {
-            throw new FalException("Could not download the video: " + e.getMessage());
+            throw new FalException("Could not download the result: " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new FalException("Interrupted while downloading the video");
+            throw new FalException("Interrupted while downloading the result");
         }
     }
 
@@ -153,7 +159,7 @@ public class FalQueueClient {
             Thread.sleep(duration.toMillis());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new FalException("Interrupted while waiting for the video");
+            throw new FalException("Interrupted while waiting for the result");
         }
     }
 }

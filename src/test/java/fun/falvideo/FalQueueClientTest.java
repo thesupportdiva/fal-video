@@ -1,6 +1,7 @@
 package fun.falvideo;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -54,7 +55,7 @@ class FalQueueClientTest {
         FalQueueClient.Submission submission = fal.submit(MODEL, Map.of("prompt", "a red fox", "duration", 5));
         JsonNode result = fal.waitForResult(submission, Duration.ofMillis(5), Duration.ofSeconds(10), progress::add);
         Path file = folder.resolve("videos").resolve("fox.mp4");
-        fal.download(FalQueueClient.videoUrl(result), file);
+        fal.download(FalQueueClient.mediaUrl(result), file);
 
         assertEquals("req-1", submission.requestId());
         assertTrue(submittedBodies.get(0).contains("\"prompt\":\"a red fox\""), submittedBodies.get(0));
@@ -104,14 +105,33 @@ class FalQueueClientTest {
     @Test
     void generatorSavesTheVideoUnderANameMadeFromThePrompt(@TempDir Path folder) throws IOException {
         serveAHealthyQueue();
-        VideoGenerator generator = new VideoGenerator(new FalQueueClient(baseUrl, "id:secret"), folder,
+        MediaGenerator generator = new MediaGenerator(new FalQueueClient(baseUrl, "id:secret"), folder,
                 Duration.ofMillis(5));
 
-        VideoGenerator.Video video = generator.generate(MODEL, Map.of("prompt", "A red fox, running!"), line -> {});
+        MediaGenerator.Media media = generator.generate(MediaType.VIDEO, MODEL,
+                Map.of("prompt", "A red fox, running!"), line -> {});
 
-        assertTrue(video.file().getFileName().toString().endsWith("-a-red-fox-running.mp4"), video.file().toString());
-        assertEquals("pretend video bytes", Files.readString(video.file()));
-        assertEquals(baseUrl + "/files/fox.mp4", video.url());
+        assertTrue(media.file().getFileName().toString().endsWith("-a-red-fox-running.mp4"), media.file().toString());
+        assertEquals("pretend video bytes", Files.readString(media.file()));
+        assertEquals(baseUrl + "/files/fox.mp4", media.url());
+    }
+
+    @Test
+    void theResultLinkIsFoundForImagesAndSpeechToo() throws IOException {
+        ObjectMapper json = new ObjectMapper();
+
+        assertEquals("https://x/fox.jpg", FalQueueClient.mediaUrl(json.readTree(
+                "{\"images\":[{\"url\":\"https://x/fox.jpg\",\"content_type\":\"image/jpeg\"}],\"seed\":1}")));
+        assertEquals("https://x/hello.wav", FalQueueClient.mediaUrl(json.readTree(
+                "{\"audio\":{\"url\":\"https://x/hello.wav\"}}")));
+        assertThrows(FalException.class, () -> FalQueueClient.mediaUrl(json.readTree("{\"seed\":1}")));
+    }
+
+    @Test
+    void theSavedFileTakesItsEndingFromTheLinkOrFallsBackToTheMediaType() {
+        assertEquals("png", MediaGenerator.extensionOf("https://x/files/fox.PNG", "jpg"));
+        assertEquals("wav", MediaGenerator.extensionOf("https://x/files/abc123", "wav"));
+        assertEquals("mp4", MediaGenerator.extensionOf("https://x/files/a.b/clip-without-ending", "mp4"));
     }
 
     private void serveAHealthyQueue() {
