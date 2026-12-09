@@ -1,0 +1,6 @@
+target/
+videos/
+.env
+.idea/
+*.iml
+.DS_Store
