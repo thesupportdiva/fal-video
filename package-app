@@ -1,0 +1,11 @@
+#!/bin/zsh
+cd "$(dirname "$0")" || exit 1
+NAME="fal video maker"
+rm -rf target/app "dist/$NAME.app"
+mvn -q package dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/app || exit 1
+cp target/fal-video-1.0.jar target/app/ || exit 1
+jpackage --type app-image --name "$NAME" --app-version 1.0 \
+  --input target/app --main-jar fal-video-1.0.jar --main-class fun.falvideo.ui.Launcher \
+  --java-options "--enable-native-access=ALL-UNNAMED" \
+  --dest dist || exit 1
+echo "Built: $PWD/dist/$NAME.app"

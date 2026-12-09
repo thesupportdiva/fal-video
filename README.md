@@ -16,7 +16,8 @@ There is a window to click through and a command-line script. Both use the same 
    An empty box leaves that setting out of the request.
 4. Click "Generate video". The status line shows the queue position and a running clock.
 
-When it finishes, the saved file opens in your video player. The fal link is shown too, with
+When it finishes, the video is saved to `Movies/fal-video` in your home folder and opens in
+your video player. The fal link is shown too, with
 "Play video" and "Show in Finder" buttons.
 
 The key is stored in your login keychain as an item named `fal-video`, through macOS's
@@ -24,6 +25,16 @@ The key is stored in your login keychain as an item named `fal-video`, through m
 
 The terminal prints a few Java warnings about "restricted methods" when the app starts.
 They come from JavaFX on a new Java and can be ignored.
+
+### As a double-clickable Mac app
+
+```bash
+./package-app
+```
+
+This builds `dist/fal video maker.app` with Java's `jpackage` tool. It carries its own copy of
+Java, so it is about 155 MB and runs without the terminal. Drag it into Applications if you
+like. Run the script again after changing the code.
 
 ## The script
 

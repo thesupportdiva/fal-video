@@ -1,5 +1,6 @@
 package fun.falvideo;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +44,7 @@ public class GenerateVideo {
 
         System.out.println("Model:  " + model);
         System.out.println("Input:  " + input);
-        VideoGenerator.Video video = new VideoGenerator(apiKey).generate(model, input, System.out::println);
+        VideoGenerator.Video video = new VideoGenerator(apiKey, Path.of("videos")).generate(model, input, System.out::println);
         System.out.println("Done!");
         System.out.println("Saved:  " + video.file());
         System.out.println("URL:    " + video.url());

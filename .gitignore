@@ -4,3 +4,4 @@ videos/
 .idea/
 *.iml
 .DS_Store
+dist/

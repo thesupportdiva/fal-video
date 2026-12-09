@@ -19,8 +19,8 @@ public class VideoGenerator {
     private final Path folder;
     private final Duration pollEvery;
 
-    public VideoGenerator(String apiKey) {
-        this(new FalQueueClient(QUEUE_URL, apiKey), Path.of("videos"), Duration.ofSeconds(3));
+    public VideoGenerator(String apiKey, Path folder) {
+        this(new FalQueueClient(QUEUE_URL, apiKey), folder, Duration.ofSeconds(3));
     }
 
     VideoGenerator(FalQueueClient fal, Path folder, Duration pollEvery) {

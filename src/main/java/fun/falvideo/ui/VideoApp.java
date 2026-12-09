@@ -28,10 +28,13 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class VideoApp extends Application {
+
+    private static final Path VIDEO_FOLDER = Path.of(System.getProperty("user.home"), "Movies", "fal-video");
 
     private final KeychainStore keychain = new KeychainStore("fal-video");
 
@@ -155,7 +158,7 @@ public class VideoApp extends Application {
 
         Thread worker = new Thread(() -> {
             try {
-                VideoGenerator.Video video = new VideoGenerator(key)
+                VideoGenerator.Video video = new VideoGenerator(key, VIDEO_FOLDER)
                         .generate(model, input, line -> Platform.runLater(() -> {
                             progressText = line;
                             showProgress();
