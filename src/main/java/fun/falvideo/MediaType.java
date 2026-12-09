@@ -24,12 +24,26 @@ public enum MediaType {
 
     SPEECH("Speech", "fal-ai/kokoro/american-english", "Music", "wav", "What should the voice say?",
             "Type the words to speak",
-            setting("voice", "Voice", "af_heart",
+            voices("af_heart",
                     "af_heart", "af_alloy", "af_bella", "af_nova", "af_sky",
                     "am_adam", "am_echo", "am_liam", "am_michael", "am_onyx"),
             setting("speed", "Speed (1 = normal)", "1"));
 
-    public record Setting(String name, String label, String defaultValue, List<String> options) {}
+    public record Setting(String name, String label, String defaultValue, List<String> options,
+                          Map<String, String> optionNames) {
+
+        public String shownAs(String value) {
+            return optionNames.getOrDefault(value, value);
+        }
+
+        public String valueFor(String shown) {
+            String wanted = shown == null ? "" : shown.trim();
+            return optionNames.entrySet().stream()
+                    .filter(named -> named.getValue().equalsIgnoreCase(wanted))
+                    .map(Map.Entry::getKey)
+                    .findFirst().orElse(wanted);
+        }
+    }
 
     private final String label;
     private final String defaultModel;
@@ -100,6 +114,15 @@ public enum MediaType {
     }
 
     private static Setting setting(String name, String label, String defaultValue, String... options) {
-        return new Setting(name, label, defaultValue, List.of(options));
+        return new Setting(name, label, defaultValue, List.of(options), Map.of());
+    }
+
+    private static Setting voices(String defaultVoice, String... voiceIds) {
+        Map<String, String> names = new LinkedHashMap<>();
+        for (String id : voiceIds) {
+            String name = id.substring(3, 4).toUpperCase() + id.substring(4);
+            names.put(id, name + (id.startsWith("af_") ? " (female)" : " (male)"));
+        }
+        return new Setting("voice", "Voice", defaultVoice, List.of(voiceIds), names);
     }
 }

@@ -81,4 +81,15 @@ class InputSettingsTest {
         assertEquals(MediaType.SPEECH, MediaType.named("Speech"));
         assertThrows(FalException.class, () -> MediaType.named("hologram"));
     }
+
+    @Test
+    void voicesAreShownByNameAndSentToFalByTheirCode() {
+        MediaType.Setting voice = MediaType.SPEECH.settings().get(0);
+
+        assertEquals("Heart (female)", voice.shownAs("af_heart"));
+        assertEquals("Adam (male)", voice.shownAs("am_adam"));
+        assertEquals("am_adam", voice.valueFor("Adam (male)"));
+        assertEquals("bf_emma", voice.valueFor(" bf_emma "));
+        assertEquals("af_heart", MediaType.SPEECH.defaultsFor(MediaType.SPEECH.defaultModel()).get("voice"));
+    }
 }

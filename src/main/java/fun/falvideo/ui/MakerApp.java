@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public class MakerApp extends Application {
 
@@ -49,7 +50,7 @@ public class MakerApp extends Application {
     private final TextArea promptField = new TextArea();
     private final TextField modelField = new TextField();
     private final GridPane settingsGrid = new GridPane();
-    private final Map<String, Control> settingFields = new LinkedHashMap<>();
+    private final Map<String, Supplier<String>> settingFields = new LinkedHashMap<>();
     private final TextArea extraField = new TextArea();
     private final Button generateButton = new Button();
     private final ProgressIndicator spinner = new ProgressIndicator();
@@ -144,10 +145,16 @@ public class MakerApp extends Application {
         int row = 0;
         addRow(row++, "Model", modelField);
         for (MediaType.Setting setting : type.settings()) {
-            Control field = setting.options().isEmpty()
-                    ? new TextField(setting.defaultValue())
-                    : choice(setting);
-            settingFields.put(setting.name(), field);
+            Control field;
+            if (setting.options().isEmpty()) {
+                TextField box = new TextField(setting.defaultValue());
+                settingFields.put(setting.name(), box::getText);
+                field = box;
+            } else {
+                ComboBox<String> box = choice(setting);
+                settingFields.put(setting.name(), () -> setting.valueFor(box.getEditor().getText()));
+                field = box;
+            }
             addRow(row++, setting.label(), field);
         }
         addRow(row, "Other settings", extraField);
@@ -212,15 +219,8 @@ public class MakerApp extends Application {
 
     private Map<String, String> formSettings() {
         Map<String, String> settings = new LinkedHashMap<>();
-        settingFields.forEach((name, field) -> settings.put(name, textOf(field)));
+        settingFields.forEach((name, field) -> settings.put(name, field.get()));
         return settings;
-    }
-
-    private static String textOf(Control field) {
-        if (field instanceof ComboBox<?> box) {
-            return box.getEditor().getText();
-        }
-        return ((TextField) field).getText();
     }
 
     private String rememberOrForget(String key) {
@@ -318,9 +318,9 @@ public class MakerApp extends Application {
 
     private static ComboBox<String> choice(MediaType.Setting setting) {
         ComboBox<String> box = new ComboBox<>();
-        box.getItems().addAll(setting.options());
+        setting.options().forEach(option -> box.getItems().add(setting.shownAs(option)));
         box.setEditable(true);
-        box.setValue(setting.defaultValue());
+        box.setValue(setting.shownAs(setting.defaultValue()));
         return box;
     }
 
